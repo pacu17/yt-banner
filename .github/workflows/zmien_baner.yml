@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_date:
-        description: 'Data wdrożenia (YYYY-MM-DD, np. 2026-10-28)'
+        description: 'Data wdrozenia (YYYY-MM-DD, np. 2026-10-28)'
         required: false
         type: string
       target_time:
@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Skonfiguruj Pythona
-        uses: setup-python@v5
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
