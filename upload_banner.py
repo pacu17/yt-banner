@@ -28,17 +28,17 @@ def wait_until_target():
     target_str = f"{target_date} {target_time}"
 
     try:
-        target_naive = datetime.strptime(target_str, "%Y-%m-%d %H:%M")
+        target_naive = datetime.strptime(target_str, "%d-%m-%Y %H:%M")
         target_dt = tz.localize(target_naive)
     except ValueError:
-        print(f"Błąd: Zły format daty lub godziny ('{target_str}'). Użyj: YYYY-MM-DD i HH:MM")
+        print(f"Błąd: Zły format daty lub godziny ('{target_str}'). Użyj: DD-MM-YYYY i HH:MM")
         sys.exit(1)
 
     now = datetime.now(tz)
     diff_sec = (target_dt - now).total_seconds()
 
     if diff_sec > 0:
-        print(f"Zaplanowano na: {target_dt.strftime('%Y-%m-%d %H:%M:%S (%Z)')}")
+        print(f"Zaplanowano na: {target_dt.strftime('%d-%m-%Y %H:%M:%S (%Z)')}")
         print(f"Oczekiwanie: {int(diff_sec)} sekund...")
         time.sleep(diff_sec)
         print("Czas minął, rozpoczynam wgrywanie...")
