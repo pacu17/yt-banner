@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_date:
-        description: 'Data wdrozenia (DD-MM-YYYY, np. 28-10-2026)'
+        description: 'Data wdrozenia (DD.MM.YYYY lub DD.MM.YY, np. 22.10.26)'
         required: false
         type: string
       target_time:
