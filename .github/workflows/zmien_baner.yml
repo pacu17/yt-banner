@@ -1,0 +1,35 @@
+name: Wgraj Baner na YouTube
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'Data wdrożenia (YYYY-MM-DD, np. 2026-10-28)'
+        required: false
+        type: string
+      target_time:
+        description: 'Godzina polska (HH:MM, np. 16:00)'
+        required: false
+        type: string
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobierz pliki z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj Pythona
+        uses: setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Zainstaluj biblioteki
+        run: pip install -r requirements.txt pytz
+
+      - name: Uruchom skrypt
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+          TARGET_DATE: ${{ github.event.inputs.target_date }}
+          TARGET_TIME: ${{ github.event.inputs.target_time }}
+        run: python upload_banner.py
