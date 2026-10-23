@@ -3,7 +3,6 @@ from datetime import datetime
 import json
 import os
 import sys
-import time
 import pytz
 
 from google.auth.transport.requests import Request
@@ -12,44 +11,8 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-IMAGE_PATH = os.path.join(BASE_DIR, "baner.png")
+QUEUE_FILE = os.path.join(BASE_DIR, "kolejka.json")
 SCOPES = ["https://www.googleapis.com/auth/youtube"]
-
-
-def wait_until_target():
-    target_date = os.getenv("TARGET_DATE", "").strip()
-    target_time = os.getenv("TARGET_TIME", "").strip()
-
-    if not target_date or not target_time:
-        print("Nie podano daty i godziny – wgrywanie natychmiastowe.")
-        return
-
-    tz = pytz.timezone("Europe/Warsaw")
-    target_str = f"{target_date} {target_time}"
-
-    target_dt = None
-    for fmt in ("%d.%m.%y %H:%M", "%d.%m.%Y %H:%M"):
-        try:
-            target_naive = datetime.strptime(target_str, fmt)
-            target_dt = tz.localize(target_naive)
-            break
-        except ValueError:
-            continue
-
-    if not target_dt:
-        print(f"Błąd: Zły format daty lub godziny ('{target_str}'). Użyj: DD.MM.YY i HH:MM (np. 22.10.26 16:00)")
-        sys.exit(1)
-
-    now = datetime.now(tz)
-    diff_sec = (target_dt - now).total_seconds()
-
-    if diff_sec > 0:
-        print(f"Zaplanowano na: {target_dt.strftime('%d.%m.%Y %H:%M:%S (%Z)')}")
-        print(f"Oczekiwanie: {int(diff_sec)} sekund...")
-        time.sleep(diff_sec)
-        print("Czas minął, rozpoczynam wgrywanie...")
-    else:
-        print("Wyznaczony czas już minął – wgrywanie natychmiastowe.")
 
 
 def get_service():
@@ -67,21 +30,60 @@ def get_service():
 
 
 def main():
-    if not os.path.isfile(IMAGE_PATH):
-        print(f"Błąd: brak pliku banera: {IMAGE_PATH}")
-        sys.exit(1)
+    if not os.path.isfile(QUEUE_FILE):
+        print("Brak pliku kolejka.json.")
+        return
 
-    wait_until_target()
+    with open(QUEUE_FILE, "r", encoding="utf-8") as f:
+        try:
+            queue = json.load(f)
+        except Exception:
+            queue = []
 
-    print("Łączenie z YouTube...")
+    if not queue:
+        print("Kolejka jest pusta.")
+        return
+
+    tz = pytz.timezone("Europe/Warsaw")
+    now = datetime.now(tz)
+
+    wybrane_zadanie = None
+    indeks_do_usuniecia = -1
+
+    for idx, item in enumerate(queue):
+        target_iso = item.get("target_datetime")
+        if not target_iso:
+            wybrane_zadanie = item
+            indeks_do_usuniecia = idx
+            break
+        
+        target_dt = datetime.fromisoformat(target_iso)
+        if now >= target_dt:
+            wybrane_zadanie = item
+            indeks_do_usuniecia = idx
+            break
+
+    if not wybrane_zadanie:
+        print(f"Brak zadań do wykonania na ten moment ({now.strftime('%d.%m.%Y %H:%M:%S')}).")
+        return
+
+    filename = wybrane_zadanie["filename"]
+    image_path = os.path.join(BASE_DIR, filename)
+
+    if not os.path.isfile(image_path):
+        print(f"Błąd: Nie znaleziono pliku {image_path}!")
+        queue.pop(indeks_do_usuniecia)
+        with open(QUEUE_FILE, "w", encoding="utf-8") as f:
+            json.dump(queue, f, indent=2, ensure_ascii=False)
+        return
+
+    print(f"Wdrażanie banera: {filename}...")
     youtube = get_service()
 
-    print(f"Wysyłanie banera: {IMAGE_PATH}")
-    media = MediaFileUpload(IMAGE_PATH, mimetype="image/png", resumable=True)
+    media = MediaFileUpload(image_path, mimetype="image/png", resumable=True)
     banner_res = youtube.channelBanners().insert(media_body=media).execute()
     banner_url = banner_res["url"]
 
-    print("Pobieranie aktualnych ustawień kanału...")
     channels_res = youtube.channels().list(part="id,brandingSettings", mine=True).execute()
     channel = channels_res["items"][0]
     channel_id = channel["id"]
@@ -91,7 +93,6 @@ def main():
         branding_settings["image"] = {}
     branding_settings["image"]["bannerExternalUrl"] = banner_url
 
-    print("Ustawianie nowego banera...")
     youtube.channels().update(
         part="brandingSettings",
         body={
@@ -100,7 +101,14 @@ def main():
         },
     ).execute()
 
-    print("Gotowe! Baner został pomyślnie zaktualizowany.")
+    print(f"Pomyślnie zaktualizowano baner z pliku {filename}!")
+
+    queue.pop(indeks_do_usuniecia)
+    with open(QUEUE_FILE, "w", encoding="utf-8") as f:
+        json.dump(queue, f, indent=2, ensure_ascii=False)
+
+    if os.path.exists(image_path):
+        os.remove(image_path)
 
 
 if __name__ == "__main__":
