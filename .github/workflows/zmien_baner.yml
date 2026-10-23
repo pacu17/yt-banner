@@ -1,16 +1,12 @@
 name: Wgraj Baner na YouTube
 
 on:
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
-    inputs:
-      target_date:
-        description: 'Data wdrozenia (DD.MM.YYYY lub DD.MM.YY, np. 22.10.26)'
-        required: false
-        type: string
-      target_time:
-        description: 'Godzina polska (HH:MM, np. 16:00)'
-        required: false
-        type: string
+
+permissions:
+  contents: write
 
 jobs:
   upload:
@@ -27,9 +23,14 @@ jobs:
       - name: Zainstaluj biblioteki
         run: pip install -r requirements.txt pytz
 
-      - name: Uruchom skrypt
+      - name: Sprawdz kolejke i wgraj baner
         env:
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
-          TARGET_DATE: ${{ github.event.inputs.target_date }}
-          TARGET_TIME: ${{ github.event.inputs.target_time }}
         run: python upload_banner.py
+
+      - name: Zapisz stan kolejki i usun zuzyty baner
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || (git commit -m "Aktualizacja kolejki i usuniecie wdrozonego banera" && git push)
